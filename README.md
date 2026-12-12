@@ -1,9 +1,10 @@
-# California Records & Information Governance Job Crawler Bot
+# Molded Governance — California Records & Information Governance Job Board
 
-A live job crawler, weekly refresh scheduler, and interactive web UI that aggregates California job postings from **GovernmentJobs.com** and **LinkedIn** focused on:
+A live job crawler, weekly refresh scheduler, and Molded Governance–branded interactive web UI that aggregates California job postings from **GovernmentJobs.com** and **LinkedIn** focused on:
 
 - **Information Governance**
 - **Records Management**
+- **Document Control**
 - **Privacy**
 - **AI Governance**
 - **Data Governance**
@@ -18,9 +19,9 @@ A live job crawler, weekly refresh scheduler, and interactive web UI that aggreg
   - San Diego
   - Inland Empire
   - Northern California
-- **Compensation Normalization**: Parses annual, monthly, and hourly pay ranges from GovernmentJobs.com listings, LinkedIn salary badges, and California SB 1162 pay-transparency ranges embedded in LinkedIn job descriptions.
+- **Compensation Normalization & Salary Range Filter**: Parses annual, monthly, and hourly pay ranges from GovernmentJobs.com listings, LinkedIn salary badges, and California SB 1162 pay-transparency ranges embedded in LinkedIn job descriptions, with a dual-thumb annual salary range slider, min/max inputs, and quick presets (`$75k+`, `$120k+`, `$180k+`).
 - **Weekly Automated Refresh**: Runs an in-process APScheduler weekly job (default: **Mondays at 6:00 AM America/Los_Angeles**), plus a CLI entrypoint for external `cron` scheduling and a **Refresh Now** button in the UI.
-- **Interactive Web UI**: Displays **Title**, **Location**, and **Compensation** with one-click region filter pills, topic chips, source filtering, keyword search, compensation sorting, slide-over job details, CSV export, and crawl run telemetry.
+- **Molded Governance Branded UI**: Styled per Brand Guidelines (Merriweather headers, Verdana body, Terracotta `#A0543E`, Muted Olive `#A7A378`, Deep Teal `#1B4D4F`, Mustard Yellow `#D99B26`, Creamy Off-White `#F4F0EA`) with region pills, topic chips, slide-over job details, CSV export, and crawl telemetry.
 
 ## Quick Start
 

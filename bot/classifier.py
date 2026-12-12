@@ -7,6 +7,7 @@ import re
 TOPICS: list[str] = [
     "Information Governance",
     "Records Management",
+    "Document Control",
     "Privacy",
     "AI Governance",
     "Data Governance",
@@ -35,8 +36,15 @@ TOPIC_RULES: dict[str, list[tuple[re.Pattern[str], int, int]]] = {
         (re.compile(r"\bboard\s+clerk\b", re.I), 6, 2),
         (re.compile(r"\barchivist\b|\barchives?\s+(?:manager|specialist|coordinator)\b", re.I), 8, 4),
         (re.compile(r"\b(?:foia|cpra|pra)\s+(?:analyst|coordinator|specialist|officer|requests?)\b", re.I), 8, 4),
-        (re.compile(r"\bdocument\s+control\b|\bdocument\s+management\b", re.I), 6, 3),
         (re.compile(r"\bhealth\s+information\s+(?:management|technician|specialist)\b|\bmedical\s+records\b", re.I), 6, 3),
+    ],
+    "Document Control": [
+        (re.compile(r"\bdocument\s+control(?:ler)?\b", re.I), 11, 5),
+        (re.compile(r"\bdoc\s+control(?:ler)?\b", re.I), 10, 5),
+        (re.compile(r"\bdocument\s+control\s+(?:specialist|coordinator|manager|technician|analyst|administrator|lead|supervisor|clerk|assistant)\b", re.I), 12, 6),
+        (re.compile(r"\bcontrolled\s+documents?\b|\bdocument\s+management\s+(?:specialist|coordinator|administrator|system)\b", re.I), 8, 4),
+        (re.compile(r"\b(?:edms|dms|qms)\s+(?:document|records|specialist|administrator)\b|\bdocument\s+management\b", re.I), 7, 3),
+        (re.compile(r"\bdrawing\s+control\b|\bengineering\s+document\b|\bchange\s+control\s+(?:document|specialist|coordinator)\b", re.I), 7, 3),
     ],
     "Privacy": [
         (re.compile(r"\b(?:data\s+)?privacy\b", re.I), 10, 5),
@@ -102,7 +110,7 @@ def classify_topics(
 
     # Check if title is clearly unrelated unless it also explicitly names a core IG term
     core_override = re.search(
-        r"\b(?:privacy|governance|records?\s+manage|public\s+records|data\s+risk|information\s+risk|archivist|e[\-\s]?discovery|grc)\b",
+        r"\b(?:privacy|governance|records?\s+manage|public\s+records|document\s+control|doc\s+control|data\s+risk|information\s+risk|archivist|e[\-\s]?discovery|grc)\b",
         title_text,
         re.I,
     )

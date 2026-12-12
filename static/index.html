@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>California Governance &amp; Records Job Tracker | GovernmentJobs &amp; LinkedIn</title>
-  <meta name="description" content="Weekly-refreshed California job board for Records Management, Information Governance, Privacy, AI Governance, Data Governance, and Data Risk across GovernmentJobs.com and LinkedIn." />
+  <title>Molded Governance | California Records, Document Control &amp; Information Governance Jobs</title>
+  <meta name="description" content="Weekly-refreshed California job board by Molded Governance covering Records Management, Document Control, Information Governance, Privacy, AI Governance, Data Governance, and Data Risk across GovernmentJobs.com and LinkedIn." />
+  <link rel="icon" type="image/png" href="/static/logo-mark.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
@@ -15,26 +16,32 @@
     <header class="masthead" role="banner">
       <div class="masthead-top">
         <div class="brand-block">
-          <p class="eyebrow">California Public &amp; Private Sector Monitor</p>
-          <h1>Records &amp; Information Governance Jobs</h1>
+          <div class="brand-lockup">
+            <img src="/static/logo-mark.png" alt="Molded Governance" class="brand-logo" width="48" height="54" />
+            <div class="brand-meta">
+              <span class="brand-name">Molded Governance</span>
+              <span class="brand-slogan">Strategy Formed for You</span>
+            </div>
+          </div>
+          <h1>California Governance &amp; Records Job Board</h1>
           <p class="subtitle">
-            Curated California openings spanning Privacy, AI Governance, Data Governance, Data Risk, and Records Management from <strong>GovernmentJobs.com</strong> and <strong>LinkedIn</strong>.
+            Curated California roles spanning Privacy, AI Governance, Data Governance, Data Risk, Records Management, and Document Control from <strong>GovernmentJobs.com</strong> and <strong>LinkedIn</strong>.
           </p>
         </div>
 
         <aside class="refresh-panel" aria-label="Weekly refresh schedule">
           <div class="refresh-meta">
             <div class="meta-row">
-              <span class="meta-label">Cadence</span>
+              <span class="meta-label">Refresh Cadence</span>
               <span id="schedule-label" class="meta-value">Weekly · Mondays at 6:00 AM PT</span>
             </div>
             <div class="meta-row">
               <span class="meta-label">Last Refreshed</span>
-              <span id="last-refreshed" class="meta-value mono">—</span>
+              <span id="last-refreshed" class="meta-value tabular">—</span>
             </div>
             <div class="meta-row">
               <span class="meta-label">Next Refresh</span>
-              <span id="next-refresh" class="meta-value mono">—</span>
+              <span id="next-refresh" class="meta-value tabular">—</span>
             </div>
           </div>
           <div class="refresh-actions">
@@ -63,13 +70,13 @@
         <div class="section-label-row">
           <h2 class="section-heading">California Regions</h2>
           <div class="summary-stats" aria-live="polite">
-            <span><strong id="stat-total" class="mono">0</strong> active CA roles</span>
+            <span><strong id="stat-total" class="tabular">0</strong> active CA roles</span>
             <span class="dot" aria-hidden="true">·</span>
-            <span><strong id="stat-gov" class="mono">0</strong> GovernmentJobs</span>
+            <span><strong id="stat-gov" class="tabular">0</strong> GovernmentJobs</span>
             <span class="dot" aria-hidden="true">·</span>
-            <span><strong id="stat-li" class="mono">0</strong> LinkedIn</span>
+            <span><strong id="stat-li" class="tabular">0</strong> LinkedIn</span>
             <span class="dot" aria-hidden="true">·</span>
-            <span><strong id="stat-comp" class="mono">0</strong> with disclosed pay</span>
+            <span><strong id="stat-comp" class="tabular">0</strong> with disclosed pay</span>
           </div>
         </div>
         <div id="region-filters" class="region-pills" role="tablist" aria-label="California location filter">
@@ -77,8 +84,8 @@
         </div>
       </section>
 
-      <!-- Secondary Filters & Search -->
-      <section class="controls-bar" aria-label="Search and topic filters">
+      <!-- Secondary Filters, Salary Range & Search -->
+      <section class="controls-bar" aria-label="Search, salary range, and topic filters">
         <div class="controls-row">
           <div class="search-field">
             <svg class="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -123,6 +130,47 @@
           </label>
         </div>
 
+        <!-- Annual Salary Range Filter -->
+        <div class="salary-filter-row" aria-label="Annual salary range filter">
+          <div class="salary-header">
+            <div class="salary-title-group">
+              <span class="salary-label">Annual Salary Range</span>
+              <span id="salary-readout" class="salary-readout tabular">Any salary</span>
+            </div>
+            <div class="salary-presets" role="group" aria-label="Salary quick presets">
+              <button type="button" class="preset-btn active" data-preset="any">Any</button>
+              <button type="button" class="preset-btn" data-preset="75k">$75k+</button>
+              <button type="button" class="preset-btn" data-preset="120k">$120k+</button>
+              <button type="button" class="preset-btn" data-preset="180k">$180k+</button>
+            </div>
+          </div>
+
+          <div class="salary-controls">
+            <div class="salary-input-box">
+              <label for="salary-min-input" class="salary-input-label">Min</label>
+              <div class="currency-wrap">
+                <span class="currency-prefix" aria-hidden="true">$</span>
+                <input id="salary-min-input" type="number" step="5000" min="0" placeholder="Min" aria-label="Minimum annual salary" />
+              </div>
+            </div>
+
+            <div class="dual-slider-wrap">
+              <div class="slider-track-bg"></div>
+              <div id="slider-track-fill" class="slider-track-fill"></div>
+              <input id="salary-min-slider" type="range" min="30000" max="400000" step="5000" value="30000" aria-label="Minimum annual salary slider" />
+              <input id="salary-max-slider" type="range" min="30000" max="400000" step="5000" value="400000" aria-label="Maximum annual salary slider" />
+            </div>
+
+            <div class="salary-input-box">
+              <label for="salary-max-input" class="salary-input-label">Max</label>
+              <div class="currency-wrap">
+                <span class="currency-prefix" aria-hidden="true">$</span>
+                <input id="salary-max-input" type="number" step="5000" min="0" placeholder="Max" aria-label="Maximum annual salary" />
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div id="topic-chips" class="topic-chips" aria-label="Quick topic filter">
           <!-- Populated dynamically -->
         </div>
@@ -150,7 +198,7 @@
 
         <div id="empty-state" class="empty-state hidden">
           <h3>No California postings match those filters</h3>
-          <p>Try broadening your region, topic, or search query, or run a fresh crawl.</p>
+          <p>Try broadening your region, salary range, topic, or search query, or run a fresh crawl.</p>
           <button id="empty-reset-btn" class="btn-secondary" type="button">Show all California roles</button>
         </div>
       </section>
@@ -159,7 +207,7 @@
       <details class="history-panel">
         <summary class="history-summary">
           <span>Weekly Crawl History &amp; Source Telemetry</span>
-          <span id="history-count-label" class="mono muted">0 runs logged</span>
+          <span id="history-count-label" class="tabular muted">0 runs logged</span>
         </summary>
         <div class="history-table-wrap">
           <table class="history-table">
@@ -177,6 +225,11 @@
           </table>
         </div>
       </details>
+
+      <footer class="site-footer">
+        <span>Molded Governance · <em>Strategy Formed for You</em></span>
+        <a href="https://www.moldedgovernance.com" target="_blank" rel="noopener noreferrer">www.moldedgovernance.com</a>
+      </footer>
     </main>
   </div>
 
@@ -207,7 +260,7 @@
         </div>
         <div class="fact-box fact-wide">
           <dt>Compensation</dt>
-          <dd id="drawer-compensation" class="mono comp-highlight"></dd>
+          <dd id="drawer-compensation" class="tabular comp-highlight"></dd>
         </div>
         <div class="fact-box">
           <dt>Job Type</dt>

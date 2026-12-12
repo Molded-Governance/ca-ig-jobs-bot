@@ -1,4 +1,4 @@
-/* California Records & Information Governance Job Tracker — Frontend Logic */
+/* Molded Governance — California Governance & Records Job Board Frontend Logic */
 
 const state = {
   region: "all",
@@ -6,10 +6,15 @@ const state = {
   source: "all",
   search: "",
   hasCompensation: false,
+  boundsMin: 30000,
+  boundsMax: 400000,
+  minSalary: null,
+  maxSalary: null,
   sort: "relevance",
   summary: null,
   jobs: [],
   pollTimer: null,
+  boundsInitialized: false,
 };
 
 const els = {
@@ -34,6 +39,14 @@ const els = {
   sortSelect: document.getElementById("sort-select"),
   compOnlyCheckbox: document.getElementById("comp-only-checkbox"),
   topicChips: document.getElementById("topic-chips"),
+
+  salaryReadout: document.getElementById("salary-readout"),
+  salaryMinSlider: document.getElementById("salary-min-slider"),
+  salaryMaxSlider: document.getElementById("salary-max-slider"),
+  salaryMinInput: document.getElementById("salary-min-input"),
+  salaryMaxInput: document.getElementById("salary-max-input"),
+  sliderTrackFill: document.getElementById("slider-track-fill"),
+  presetBtns: Array.from(document.querySelectorAll(".preset-btn")),
 
   resultsCount: document.getElementById("results-count"),
   clearFiltersBtn: document.getElementById("clear-filters-btn"),
@@ -85,6 +98,61 @@ function formatDateTime(isoStr) {
   }
 }
 
+function formatCurrencyShort(val) {
+  return `$${Number(val).toLocaleString("en-US")}`;
+}
+
+function isSalaryFiltered() {
+  return state.minSalary !== null || state.maxSalary !== null;
+}
+
+function syncSalaryUI() {
+  const minVal = state.minSalary !== null ? state.minSalary : state.boundsMin;
+  const maxVal = state.maxSalary !== null ? state.maxSalary : state.boundsMax;
+
+  els.salaryMinSlider.min = state.boundsMin;
+  els.salaryMinSlider.max = state.boundsMax;
+  els.salaryMaxSlider.min = state.boundsMin;
+  els.salaryMaxSlider.max = state.boundsMax;
+
+  els.salaryMinSlider.value = Math.max(state.boundsMin, Math.min(minVal, state.boundsMax));
+  els.salaryMaxSlider.value = Math.max(state.boundsMin, Math.min(maxVal, state.boundsMax));
+
+  els.salaryMinInput.value = state.minSalary !== null ? state.minSalary : "";
+  els.salaryMaxInput.value = state.maxSalary !== null ? state.maxSalary : "";
+  els.salaryMinInput.placeholder = String(state.boundsMin);
+  els.salaryMaxInput.placeholder = String(state.boundsMax);
+
+  // Update visual track fill between min and max thumbs
+  const span = Math.max(1, state.boundsMax - state.boundsMin);
+  const leftPct = ((Number(els.salaryMinSlider.value) - state.boundsMin) / span) * 100;
+  const rightPct = 100 - ((Number(els.salaryMaxSlider.value) - state.boundsMin) / span) * 100;
+  els.sliderTrackFill.style.left = `${Math.max(0, Math.min(100, leftPct))}%`;
+  els.sliderTrackFill.style.right = `${Math.max(0, Math.min(100, rightPct))}%`;
+
+  // Update readout text
+  if (!isSalaryFiltered()) {
+    els.salaryReadout.textContent = "Any salary";
+  } else if (state.minSalary !== null && state.maxSalary !== null) {
+    els.salaryReadout.textContent = `${formatCurrencyShort(state.minSalary)} – ${formatCurrencyShort(state.maxSalary)} / yr`;
+  } else if (state.minSalary !== null) {
+    els.salaryReadout.textContent = `${formatCurrencyShort(state.minSalary)}+ / yr`;
+  } else {
+    els.salaryReadout.textContent = `Up to ${formatCurrencyShort(state.maxSalary)} / yr`;
+  }
+
+  // Highlight matching preset button
+  els.presetBtns.forEach((btn) => {
+    const p = btn.dataset.preset;
+    let active = false;
+    if (p === "any") active = !isSalaryFiltered();
+    if (p === "75k") active = state.minSalary === 75000 && state.maxSalary === null;
+    if (p === "120k") active = state.minSalary === 120000 && state.maxSalary === null;
+    if (p === "180k") active = state.minSalary === 180000 && state.maxSalary === null;
+    btn.classList.toggle("active", active);
+  });
+}
+
 function buildFilterParams() {
   const params = new URLSearchParams();
   if (state.region !== "all") params.set("region", state.region);
@@ -92,6 +160,8 @@ function buildFilterParams() {
   if (state.source !== "all") params.set("source", state.source);
   if (state.search.trim()) params.set("search", state.search.trim());
   if (state.hasCompensation) params.set("has_compensation", "true");
+  if (state.minSalary !== null) params.set("min_salary", String(state.minSalary));
+  if (state.maxSalary !== null) params.set("max_salary", String(state.maxSalary));
   params.set("sort", state.sort);
   return params;
 }
@@ -102,7 +172,8 @@ function hasActiveFilters() {
     state.topic !== "all" ||
     state.source !== "all" ||
     state.search.trim() !== "" ||
-    state.hasCompensation
+    state.hasCompensation ||
+    isSalaryFiltered()
   );
 }
 
@@ -110,6 +181,12 @@ async function fetchSummary() {
   const resp = await fetch("/api/summary");
   const data = await resp.json();
   state.summary = data;
+  if (data.salary_bounds && !state.boundsInitialized) {
+    state.boundsMin = data.salary_bounds.min || 30000;
+    state.boundsMax = data.salary_bounds.max || 400000;
+    state.boundsInitialized = true;
+    syncSalaryUI();
+  }
   renderSummary(data);
 }
 
@@ -124,7 +201,6 @@ async function fetchJobs() {
 function renderSummary(data) {
   if (!data) return;
 
-  // Schedule & refresh metadata
   if (data.schedule) {
     els.scheduleLabel.textContent = data.schedule.label;
     els.nextRefresh.textContent = formatDateTime(data.schedule.next_run_time);
@@ -135,16 +211,13 @@ function renderSummary(data) {
     els.lastRefreshed.textContent = "Not run yet";
   }
 
-  // Stats
   els.statTotal.textContent = data.total_jobs ?? 0;
   els.statGov.textContent = data.source_counts?.governmentjobs ?? 0;
   els.statLi.textContent = data.source_counts?.linkedin ?? 0;
   els.statComp.textContent = data.with_compensation ?? 0;
 
-  // Live crawl state banner
   updateCrawlBanner(data.crawl_state);
 
-  // Region filter pills (All California + the 6 target California regions)
   const regionButtons = [
     { key: "all", label: "All California", count: data.total_jobs ?? 0 },
     ...(data.regions || []).map((r) => ({
@@ -156,7 +229,7 @@ function renderSummary(data) {
   if ((data.statewide_count ?? 0) > 0) {
     regionButtons.push({
       key: data.statewide_region,
-      label: "Statewide / Remote CA",
+      label: "Statewide / Other CA",
       count: data.statewide_count,
     });
   }
@@ -185,7 +258,6 @@ function renderSummary(data) {
     });
   });
 
-  // Topic dropdown & chips
   const topics = data.topics || [];
   const currentTopic = state.topic;
   els.topicSelect.innerHTML =
@@ -197,7 +269,10 @@ function renderSummary(data) {
       )
       .join("");
 
-  const chipItems = [{ key: "all", label: "All Topics" }, ...topics.map((t) => ({ key: t, label: t, count: data.topic_counts?.[t] ?? 0 }))];
+  const chipItems = [
+    { key: "all", label: "All Topics" },
+    ...topics.map((t) => ({ key: t, label: t, count: data.topic_counts?.[t] ?? 0 })),
+  ];
   els.topicChips.innerHTML = chipItems
     .map(
       (c) => `
@@ -220,7 +295,6 @@ function renderSummary(data) {
     });
   });
 
-  // Crawl run history
   const runs = data.recent_runs || [];
   els.historyCountLabel.textContent = `${runs.length} ${runs.length === 1 ? "run" : "runs"} logged`;
   if (runs.length === 0) {
@@ -230,12 +304,12 @@ function renderSummary(data) {
       .map(
         (run) => `
         <tr>
-          <td class="mono">${escapeHtml(formatDateTime(run.finished_at || run.started_at))}</td>
+          <td class="tabular">${escapeHtml(formatDateTime(run.finished_at || run.started_at))}</td>
           <td>${escapeHtml(run.trigger_type)}</td>
           <td><span class="status-pill ${escapeHtml(run.status)}">${escapeHtml(run.status)}</span></td>
-          <td class="mono">${run.govjobs_count}</td>
-          <td class="mono">${run.linkedin_count}</td>
-          <td class="mono">${run.total_active}</td>
+          <td class="tabular">${run.govjobs_count}</td>
+          <td class="tabular">${run.linkedin_count}</td>
+          <td class="tabular">${run.total_active}</td>
         </tr>`
       )
       .join("");
@@ -396,15 +470,86 @@ function resetFilters() {
   state.source = "all";
   state.search = "";
   state.hasCompensation = false;
+  state.minSalary = null;
+  state.maxSalary = null;
   els.searchInput.value = "";
   els.topicSelect.value = "all";
   els.sourceSelect.value = "all";
   els.compOnlyCheckbox.checked = false;
+  syncSalaryUI();
   renderSummary(state.summary);
   fetchJobs();
 }
 
-// Wire event listeners
+// Salary range slider & input wiring
+let salaryDebounce = null;
+function scheduleSalaryFetch() {
+  clearTimeout(salaryDebounce);
+  salaryDebounce = setTimeout(fetchJobs, 150);
+}
+
+els.salaryMinSlider.addEventListener("input", () => {
+  let v = Number(els.salaryMinSlider.value);
+  const currentMax = state.maxSalary !== null ? state.maxSalary : state.boundsMax;
+  if (v > currentMax) {
+    v = currentMax;
+    els.salaryMinSlider.value = v;
+  }
+  state.minSalary = v <= state.boundsMin ? null : v;
+  syncSalaryUI();
+  scheduleSalaryFetch();
+});
+
+els.salaryMaxSlider.addEventListener("input", () => {
+  let v = Number(els.salaryMaxSlider.value);
+  const currentMin = state.minSalary !== null ? state.minSalary : state.boundsMin;
+  if (v < currentMin) {
+    v = currentMin;
+    els.salaryMaxSlider.value = v;
+  }
+  state.maxSalary = v >= state.boundsMax ? null : v;
+  syncSalaryUI();
+  scheduleSalaryFetch();
+});
+
+els.salaryMinInput.addEventListener("input", () => {
+  const raw = els.salaryMinInput.value.trim();
+  state.minSalary = raw === "" ? null : Math.max(0, parseInt(raw, 10) || 0);
+  if (state.minSalary === 0) state.minSalary = null;
+  syncSalaryUI();
+  scheduleSalaryFetch();
+});
+
+els.salaryMaxInput.addEventListener("input", () => {
+  const raw = els.salaryMaxInput.value.trim();
+  state.maxSalary = raw === "" ? null : Math.max(0, parseInt(raw, 10) || 0);
+  if (state.maxSalary === 0) state.maxSalary = null;
+  syncSalaryUI();
+  scheduleSalaryFetch();
+});
+
+els.presetBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const p = btn.dataset.preset;
+    if (p === "any") {
+      state.minSalary = null;
+      state.maxSalary = null;
+    } else if (p === "75k") {
+      state.minSalary = 75000;
+      state.maxSalary = null;
+    } else if (p === "120k") {
+      state.minSalary = 120000;
+      state.maxSalary = null;
+    } else if (p === "180k") {
+      state.minSalary = 180000;
+      state.maxSalary = null;
+    }
+    syncSalaryUI();
+    fetchJobs();
+  });
+});
+
+// Wire remaining controls
 let searchDebounce = null;
 els.searchInput.addEventListener("input", () => {
   clearTimeout(searchDebounce);
@@ -454,5 +599,6 @@ document.addEventListener("keydown", (e) => {
 
 // Initial load
 (async function init() {
+  syncSalaryUI();
   await Promise.all([fetchSummary(), fetchJobs()]);
 })();

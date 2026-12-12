@@ -22,6 +22,8 @@ SEARCH_URL = f"{BASE_URL}/jobs"
 
 DEFAULT_QUERIES: list[str] = [
     "records management",
+    "document control",
+    "document management",
     "information governance",
     "data governance",
     "privacy",

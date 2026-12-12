@@ -211,6 +211,8 @@ def query_jobs(
     source: Optional[str] = None,
     search: Optional[str] = None,
     has_compensation: bool = False,
+    min_salary: Optional[int] = None,
+    max_salary: Optional[int] = None,
     sort: str = "relevance",
     db_path: Optional[Path] = None,
 ) -> list[dict[str, Any]]:
@@ -226,8 +228,16 @@ def query_jobs(
         clauses.append("source = ?")
         params.append(source.lower())
 
-    if has_compensation:
+    if has_compensation or (min_salary is not None and min_salary > 0) or (max_salary is not None and max_salary > 0):
         clauses.append("salary_min_annual IS NOT NULL")
+
+    if min_salary is not None and min_salary > 0:
+        clauses.append("COALESCE(salary_max_annual, salary_min_annual) >= ?")
+        params.append(int(min_salary))
+
+    if max_salary is not None and max_salary > 0:
+        clauses.append("salary_min_annual <= ?")
+        params.append(int(max_salary))
 
     if search and search.strip():
         q = f"%{search.strip()}%"
@@ -259,9 +269,11 @@ def query_jobs(
 
 
 def get_summary(db_path: Optional[Path] = None) -> dict[str, Any]:
-    """Return aggregate counts by region, topic, source, and latest crawl metadata."""
+    """Return aggregate counts by region, topic, source, salary bounds, and latest crawl metadata."""
     with connect(db_path) as conn:
-        rows = conn.execute("SELECT source, region, topics_json, salary_min_annual FROM jobs WHERE is_active = 1").fetchall()
+        rows = conn.execute(
+            "SELECT source, region, topics_json, salary_min_annual, salary_max_annual FROM jobs WHERE is_active = 1"
+        ).fetchall()
         last_run = conn.execute(
             "SELECT * FROM crawl_runs ORDER BY id DESC LIMIT 1"
         ).fetchone()
@@ -274,6 +286,8 @@ def get_summary(db_path: Optional[Path] = None) -> dict[str, Any]:
     topic_counts: dict[str, int] = {t: 0 for t in TOPICS}
     source_counts: dict[str, int] = {"governmentjobs": 0, "linkedin": 0}
     with_comp = 0
+    salary_lows: list[int] = []
+    salary_highs: list[int] = []
 
     for row in rows:
         reg = row["region"]
@@ -288,14 +302,25 @@ def get_summary(db_path: Optional[Path] = None) -> dict[str, Any]:
 
         if row["salary_min_annual"] is not None:
             with_comp += 1
+            salary_lows.append(int(row["salary_min_annual"]))
+            salary_highs.append(int(row["salary_max_annual"] or row["salary_min_annual"]))
 
         for t in json.loads(row["topics_json"] or "[]"):
             if t in topic_counts:
                 topic_counts[t] += 1
 
+    bounds_min = 30000
+    bounds_max = 400000
+    if salary_lows and salary_highs:
+        raw_min = min(salary_lows)
+        raw_max = max(salary_highs)
+        bounds_min = max(20000, (raw_min // 10000) * 10000)
+        bounds_max = max(bounds_min + 50000, ((raw_max + 9999) // 10000) * 10000)
+
     return {
         "total_jobs": len(rows),
         "with_compensation": with_comp,
+        "salary_bounds": {"min": bounds_min, "max": bounds_max},
         "regions": REGIONS,
         "statewide_region": STATEWIDE_REGION,
         "region_counts": region_counts,

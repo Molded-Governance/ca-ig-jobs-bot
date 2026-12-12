@@ -88,6 +88,8 @@ def api_jobs(
     source: Optional[str] = Query(default=None, description="governmentjobs | linkedin"),
     search: Optional[str] = Query(default=None, description="Keyword search"),
     has_compensation: bool = Query(default=False, description="Only jobs with disclosed pay"),
+    min_salary: Optional[int] = Query(default=None, ge=0, description="Minimum annual salary (USD)"),
+    max_salary: Optional[int] = Query(default=None, ge=0, description="Maximum annual salary (USD)"),
     sort: str = Query(default="relevance", description="Sort order"),
 ) -> dict:
     jobs = query_jobs(
@@ -96,6 +98,8 @@ def api_jobs(
         source=source,
         search=search,
         has_compensation=has_compensation,
+        min_salary=min_salary,
+        max_salary=max_salary,
         sort=sort,
     )
     return {"count": len(jobs), "jobs": jobs}
@@ -108,6 +112,8 @@ def api_export_csv(
     source: Optional[str] = Query(default=None),
     search: Optional[str] = Query(default=None),
     has_compensation: bool = Query(default=False),
+    min_salary: Optional[int] = Query(default=None, ge=0),
+    max_salary: Optional[int] = Query(default=None, ge=0),
     sort: str = Query(default="relevance"),
 ) -> StreamingResponse:
     jobs = query_jobs(
@@ -116,6 +122,8 @@ def api_export_csv(
         source=source,
         search=search,
         has_compensation=has_compensation,
+        min_salary=min_salary,
+        max_salary=max_salary,
         sort=sort,
     )
     buf = io.StringIO()
