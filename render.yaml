@@ -1,0 +1,32 @@
+# Render Blueprint for California Records & Information Governance Job Tracker
+# Docs: https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: moldedgovernance-ca-ig-jobs
+    runtime: python
+    plan: starter
+    region: oregon
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn bot.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: jobs-sqlite-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: DB_PATH
+        value: /var/data/jobs.db
+      - key: CRAWL_DAY_OF_WEEK
+        value: mon
+      - key: CRAWL_HOUR
+        value: "6"
+      - key: CRAWL_MINUTE
+        value: "0"
+      - key: CRAWL_TIMEZONE
+        value: America/Los_Angeles
+      - key: AUTO_CRAWL_ON_EMPTY
+        value: "1"

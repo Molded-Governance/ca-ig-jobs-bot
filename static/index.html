@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>California Governance &amp; Records Job Tracker | GovernmentJobs &amp; LinkedIn</title>
+  <meta name="description" content="Weekly-refreshed California job board for Records Management, Information Governance, Privacy, AI Governance, Data Governance, and Data Risk across GovernmentJobs.com and LinkedIn." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <header class="masthead" role="banner">
+      <div class="masthead-top">
+        <div class="brand-block">
+          <p class="eyebrow">California Public &amp; Private Sector Monitor</p>
+          <h1>Records &amp; Information Governance Jobs</h1>
+          <p class="subtitle">
+            Curated California openings spanning Privacy, AI Governance, Data Governance, Data Risk, and Records Management from <strong>GovernmentJobs.com</strong> and <strong>LinkedIn</strong>.
+          </p>
+        </div>
+
+        <aside class="refresh-panel" aria-label="Weekly refresh schedule">
+          <div class="refresh-meta">
+            <div class="meta-row">
+              <span class="meta-label">Cadence</span>
+              <span id="schedule-label" class="meta-value">Weekly · Mondays at 6:00 AM PT</span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-label">Last Refreshed</span>
+              <span id="last-refreshed" class="meta-value mono">—</span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-label">Next Refresh</span>
+              <span id="next-refresh" class="meta-value mono">—</span>
+            </div>
+          </div>
+          <div class="refresh-actions">
+            <button id="refresh-btn" class="btn-primary" type="button">
+              <svg class="btn-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M16.5 10a6.5 6.5 0 1 1-1.6-4.27M16.5 3.75v3.5h-3.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span id="refresh-btn-label">Refresh Now</span>
+            </button>
+            <button id="export-csv-btn" class="btn-secondary" type="button" title="Export filtered postings to CSV">
+              Export CSV
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      <div id="crawl-banner" class="crawl-banner hidden" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="crawl-banner-text">Crawling California postings...</span>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- Primary California Region Filter Bar -->
+      <section class="region-section" aria-label="Filter by California region">
+        <div class="section-label-row">
+          <h2 class="section-heading">California Regions</h2>
+          <div class="summary-stats" aria-live="polite">
+            <span><strong id="stat-total" class="mono">0</strong> active CA roles</span>
+            <span class="dot" aria-hidden="true">·</span>
+            <span><strong id="stat-gov" class="mono">0</strong> GovernmentJobs</span>
+            <span class="dot" aria-hidden="true">·</span>
+            <span><strong id="stat-li" class="mono">0</strong> LinkedIn</span>
+            <span class="dot" aria-hidden="true">·</span>
+            <span><strong id="stat-comp" class="mono">0</strong> with disclosed pay</span>
+          </div>
+        </div>
+        <div id="region-filters" class="region-pills" role="tablist" aria-label="California location filter">
+          <!-- Populated dynamically by app.js -->
+        </div>
+      </section>
+
+      <!-- Secondary Filters & Search -->
+      <section class="controls-bar" aria-label="Search and topic filters">
+        <div class="controls-row">
+          <div class="search-field">
+            <svg class="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="9" cy="9" r="5.75" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            <input
+              id="search-input"
+              type="search"
+              placeholder="Search title, agency, company, or city..."
+              autocomplete="off"
+              aria-label="Search job postings"
+            />
+          </div>
+
+          <div class="select-group">
+            <label class="sr-only" for="topic-select">Topic</label>
+            <select id="topic-select" class="control-select" aria-label="Filter by governance topic">
+              <option value="all">All Governance Topics</option>
+            </select>
+
+            <label class="sr-only" for="source-select">Source</label>
+            <select id="source-select" class="control-select" aria-label="Filter by job source">
+              <option value="all">All Sources</option>
+              <option value="governmentjobs">GovernmentJobs.com</option>
+              <option value="linkedin">LinkedIn</option>
+            </select>
+
+            <label class="sr-only" for="sort-select">Sort order</label>
+            <select id="sort-select" class="control-select" aria-label="Sort job listings">
+              <option value="relevance">Sort: Best Match</option>
+              <option value="compensation_desc">Sort: Highest Compensation</option>
+              <option value="compensation_asc">Sort: Lowest Compensation</option>
+              <option value="newest">Sort: Newest Posted</option>
+              <option value="title">Sort: Title (A–Z)</option>
+            </select>
+          </div>
+
+          <label class="checkbox-toggle" for="comp-only-checkbox">
+            <input id="comp-only-checkbox" type="checkbox" />
+            <span>Disclosed pay only</span>
+          </label>
+        </div>
+
+        <div id="topic-chips" class="topic-chips" aria-label="Quick topic filter">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- Job Listings Table / Ledger -->
+      <section class="ledger-card" aria-label="Job postings list">
+        <div class="ledger-toolbar">
+          <div class="result-count-wrap">
+            <span id="results-count" class="results-count">Loading California postings…</span>
+            <button id="clear-filters-btn" class="link-btn hidden" type="button">Reset filters</button>
+          </div>
+          <span class="click-hint">Select any posting for details &amp; application link</span>
+        </div>
+
+        <div class="ledger-head" aria-hidden="true">
+          <div class="col-title">Title &amp; Organization</div>
+          <div class="col-location">Location</div>
+          <div class="col-comp">Compensation</div>
+        </div>
+
+        <div id="jobs-list" class="jobs-list" role="list">
+          <!-- Rows populated by app.js -->
+        </div>
+
+        <div id="empty-state" class="empty-state hidden">
+          <h3>No California postings match those filters</h3>
+          <p>Try broadening your region, topic, or search query, or run a fresh crawl.</p>
+          <button id="empty-reset-btn" class="btn-secondary" type="button">Show all California roles</button>
+        </div>
+      </section>
+
+      <!-- Crawl Run History -->
+      <details class="history-panel">
+        <summary class="history-summary">
+          <span>Weekly Crawl History &amp; Source Telemetry</span>
+          <span id="history-count-label" class="mono muted">0 runs logged</span>
+        </summary>
+        <div class="history-table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Run Time</th>
+                <th>Trigger</th>
+                <th>Status</th>
+                <th>GovernmentJobs</th>
+                <th>LinkedIn</th>
+                <th>Total Active CA</th>
+              </tr>
+            </thead>
+            <tbody id="crawl-history-body"></tbody>
+          </table>
+        </div>
+      </details>
+    </main>
+  </div>
+
+  <!-- Slide-over Job Detail Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <aside id="job-drawer" class="job-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer-header">
+      <div class="drawer-badges" id="drawer-badges"></div>
+      <button id="drawer-close-btn" class="icon-close-btn" type="button" aria-label="Close job details">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <h2 id="drawer-title" class="drawer-title"></h2>
+      <p id="drawer-org" class="drawer-org"></p>
+
+      <dl class="drawer-facts">
+        <div class="fact-box">
+          <dt>Location</dt>
+          <dd id="drawer-location"></dd>
+        </div>
+        <div class="fact-box">
+          <dt>California Region</dt>
+          <dd id="drawer-region"></dd>
+        </div>
+        <div class="fact-box fact-wide">
+          <dt>Compensation</dt>
+          <dd id="drawer-compensation" class="mono comp-highlight"></dd>
+        </div>
+        <div class="fact-box">
+          <dt>Job Type</dt>
+          <dd id="drawer-type"></dd>
+        </div>
+        <div class="fact-box">
+          <dt>Posted / Closing</dt>
+          <dd id="drawer-dates"></dd>
+        </div>
+      </dl>
+
+      <div class="drawer-section">
+        <h3>Governance Topics</h3>
+        <div id="drawer-topics" class="topic-tag-list"></div>
+      </div>
+
+      <div class="drawer-section">
+        <h3>Posting Summary</h3>
+        <p id="drawer-description" class="drawer-description"></p>
+      </div>
+    </div>
+
+    <div class="drawer-footer">
+      <a id="drawer-apply-link" class="btn-primary btn-full" href="#" target="_blank" rel="noopener noreferrer">
+        View Original Posting
+        <svg class="btn-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M11.5 4.5h4v4M15.2 4.8L8.5 11.5M14.5 11.5v3.2a1.3 1.3 0 0 1-1.3 1.3H5.8a1.3 1.3 0 0 1-1.3-1.3V7.3A1.3 1.3 0 0 1 5.8 6H9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </a>
+    </div>
+  </aside>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
