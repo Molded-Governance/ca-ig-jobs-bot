@@ -31,6 +31,10 @@ const els = {
   statTotal: document.getElementById("stat-total"),
   statGov: document.getElementById("stat-gov"),
   statLi: document.getElementById("stat-li"),
+  statGjWrap: document.getElementById("stat-gj-wrap"),
+  statGj: document.getElementById("stat-gj"),
+  statIndeedWrap: document.getElementById("stat-indeed-wrap"),
+  statIndeed: document.getElementById("stat-indeed"),
   statComp: document.getElementById("stat-comp"),
 
   regionFilters: document.getElementById("region-filters"),
@@ -57,6 +61,7 @@ const els = {
   emptyResetBtn: document.getElementById("empty-reset-btn"),
 
   historyCountLabel: document.getElementById("history-count-label"),
+  apiKeyNote: document.getElementById("api-key-note"),
   crawlHistoryBody: document.getElementById("crawl-history-body"),
 
   drawerBackdrop: document.getElementById("drawer-backdrop"),
@@ -259,6 +264,14 @@ async function fetchJobs() {
   }
 }
 
+function getSourceMeta(source) {
+  if (source === "governmentjobs") return { short: "GovernmentJobs", full: "GovernmentJobs.com", cls: "gov" };
+  if (source === "linkedin") return { short: "LinkedIn", full: "LinkedIn", cls: "li" };
+  if (source === "google_jobs") return { short: "Google Jobs", full: "Google Jobs", cls: "gj" };
+  if (source === "indeed") return { short: "Indeed", full: "Indeed", cls: "indeed" };
+  return { short: source || "Job Board", full: source || "Job Board", cls: "li" };
+}
+
 function renderSummary(data) {
   if (!data) return;
 
@@ -272,10 +285,27 @@ function renderSummary(data) {
     els.lastRefreshed.textContent = "Not run yet";
   }
 
+  const gjCount = data.source_counts?.google_jobs ?? 0;
+  const indeedCount = data.source_counts?.indeed ?? 0;
+  const gjConfigured = Boolean(data.source_configured?.google_jobs);
+  const indeedConfigured = Boolean(data.source_configured?.indeed);
+
   els.statTotal.textContent = data.total_jobs ?? 0;
   els.statGov.textContent = data.source_counts?.governmentjobs ?? 0;
   els.statLi.textContent = data.source_counts?.linkedin ?? 0;
+  els.statGj.textContent = gjCount;
+  els.statIndeed.textContent = indeedCount;
+  els.statGjWrap.classList.toggle("hidden", !gjConfigured && gjCount === 0);
+  els.statIndeedWrap.classList.toggle("hidden", !indeedConfigured && indeedCount === 0);
   els.statComp.textContent = data.with_compensation ?? 0;
+
+  if (!gjConfigured || !indeedConfigured) {
+    els.apiKeyNote.classList.remove("hidden");
+    els.apiKeyNote.innerHTML =
+      "<strong>Google Jobs &amp; Indeed:</strong> Set <code>SERPAPI_API_KEY</code> (free 100 searches/mo) or <code>JSEARCH_API_KEY</code> in your environment (e.g., Render → Environment) and click <strong>Refresh Now</strong> to pull postings from Google Jobs and Indeed.";
+  } else {
+    els.apiKeyNote.classList.add("hidden");
+  }
 
   updateCrawlBanner(data.crawl_state);
 
@@ -359,7 +389,7 @@ function renderSummary(data) {
   const runs = data.recent_runs || [];
   els.historyCountLabel.textContent = `${runs.length} ${runs.length === 1 ? "run" : "runs"} logged`;
   if (runs.length === 0) {
-    els.crawlHistoryBody.innerHTML = `<tr><td colspan="6" class="muted">No crawls recorded yet. Click "Refresh Now" to run the initial crawl.</td></tr>`;
+    els.crawlHistoryBody.innerHTML = `<tr><td colspan="8" class="muted">No crawls recorded yet. Click "Refresh Now" to run the initial crawl.</td></tr>`;
   } else {
     els.crawlHistoryBody.innerHTML = runs
       .map(
@@ -368,9 +398,11 @@ function renderSummary(data) {
           <td class="tabular">${escapeHtml(formatDateTime(run.finished_at || run.started_at))}</td>
           <td>${escapeHtml(run.trigger_type)}</td>
           <td><span class="status-pill ${escapeHtml(run.status)}">${escapeHtml(run.status)}</span></td>
-          <td class="tabular">${run.govjobs_count}</td>
-          <td class="tabular">${run.linkedin_count}</td>
-          <td class="tabular">${run.total_active}</td>
+          <td class="tabular">${run.govjobs_count ?? 0}</td>
+          <td class="tabular">${run.linkedin_count ?? 0}</td>
+          <td class="tabular">${run.google_jobs_count ?? 0}</td>
+          <td class="tabular">${run.indeed_count ?? 0}</td>
+          <td class="tabular">${run.total_active ?? 0}</td>
         </tr>`
       )
       .join("");
@@ -404,9 +436,7 @@ function renderJobs(jobs) {
   els.emptyState.classList.add("hidden");
   els.jobsList.innerHTML = jobs
     .map((job, idx) => {
-      const isGov = job.source === "governmentjobs";
-      const sourceLabel = isGov ? "GovernmentJobs" : "LinkedIn";
-      const sourceClass = isGov ? "gov" : "li";
+      const src = getSourceMeta(job.source);
       const hasComp = job.salary_min_annual !== null && job.salary_min_annual !== undefined;
       const annualEq = formatAnnualEquivalent(job);
       const dateNote = job.closing_date
@@ -428,7 +458,7 @@ function renderJobs(jobs) {
             </div>
             <div class="job-org">${escapeHtml(job.organization)}</div>
             <div class="job-tags">
-              <span class="source-badge ${sourceClass}">${sourceLabel}</span>
+              <span class="source-badge ${src.cls}">${escapeHtml(src.short)}</span>
               ${topicBadges}
             </div>
           </div>
@@ -458,9 +488,9 @@ function renderJobs(jobs) {
 }
 
 function openDrawer(job) {
-  const isGov = job.source === "governmentjobs";
+  const src = getSourceMeta(job.source);
   els.drawerBadges.innerHTML = `
-    <span class="source-badge ${isGov ? "gov" : "li"}">${isGov ? "GovernmentJobs.com" : "LinkedIn"}</span>
+    <span class="source-badge ${src.cls}">${escapeHtml(src.full)}</span>
   `;
   els.drawerTitle.textContent = job.title;
   els.drawerOrg.textContent = job.organization;

@@ -81,11 +81,19 @@ def init_db(db_path: Optional[Path] = None) -> None:
                 finished_at TEXT,
                 govjobs_count INTEGER NOT NULL DEFAULT 0,
                 linkedin_count INTEGER NOT NULL DEFAULT 0,
+                google_jobs_count INTEGER NOT NULL DEFAULT 0,
+                indeed_count INTEGER NOT NULL DEFAULT 0,
                 total_active INTEGER NOT NULL DEFAULT 0,
                 error_message TEXT NOT NULL DEFAULT ''
             );
             """
         )
+        # Idempotent migration for existing SQLite databases
+        cols = {row["name"] for row in conn.execute("PRAGMA table_info(crawl_runs)").fetchall()}
+        if "google_jobs_count" not in cols:
+            conn.execute("ALTER TABLE crawl_runs ADD COLUMN google_jobs_count INTEGER NOT NULL DEFAULT 0")
+        if "indeed_count" not in cols:
+            conn.execute("ALTER TABLE crawl_runs ADD COLUMN indeed_count INTEGER NOT NULL DEFAULT 0")
 
 
 def start_crawl_run(trigger_type: str = "manual", db_path: Optional[Path] = None) -> int:
@@ -102,6 +110,8 @@ def finish_crawl_run(
     status: str,
     govjobs_count: int = 0,
     linkedin_count: int = 0,
+    google_jobs_count: int = 0,
+    indeed_count: int = 0,
     error_message: str = "",
     db_path: Optional[Path] = None,
 ) -> None:
@@ -111,10 +121,21 @@ def finish_crawl_run(
             """
             UPDATE crawl_runs
             SET status = ?, finished_at = ?, govjobs_count = ?, linkedin_count = ?,
+                google_jobs_count = ?, indeed_count = ?,
                 total_active = ?, error_message = ?
             WHERE id = ?
             """,
-            (status, _utc_now(), govjobs_count, linkedin_count, total_active, error_message, run_id),
+            (
+                status,
+                _utc_now(),
+                govjobs_count,
+                linkedin_count,
+                google_jobs_count,
+                indeed_count,
+                total_active,
+                error_message,
+                run_id,
+            ),
         )
 
 
@@ -295,7 +316,12 @@ def get_summary(db_path: Optional[Path] = None) -> dict[str, Any]:
     region_counts: dict[str, int] = {r: 0 for r in REGIONS}
     statewide_count = 0
     topic_counts: dict[str, int] = {t: 0 for t in TOPICS}
-    source_counts: dict[str, int] = {"governmentjobs": 0, "linkedin": 0}
+    source_counts: dict[str, int] = {
+        "governmentjobs": 0,
+        "linkedin": 0,
+        "google_jobs": 0,
+        "indeed": 0,
+    }
     with_comp = 0
     salary_lows: list[int] = []
     salary_highs: list[int] = []
@@ -328,6 +354,9 @@ def get_summary(db_path: Optional[Path] = None) -> dict[str, Any]:
         bounds_min = max(20000, (raw_min // 10000) * 10000)
         bounds_max = max(bounds_min + 50000, ((raw_max + 9999) // 10000) * 10000)
 
+    from bot.crawlers.google_jobs import is_google_jobs_configured
+    from bot.crawlers.indeed import is_indeed_configured
+
     return {
         "total_jobs": len(rows),
         "with_compensation": with_comp,
@@ -339,6 +368,12 @@ def get_summary(db_path: Optional[Path] = None) -> dict[str, Any]:
         "topics": TOPICS,
         "topic_counts": topic_counts,
         "source_counts": source_counts,
+        "source_configured": {
+            "governmentjobs": True,
+            "linkedin": True,
+            "google_jobs": is_google_jobs_configured(),
+            "indeed": is_indeed_configured(),
+        },
         "last_run": dict(last_run) if last_run else None,
         "recent_runs": [dict(r) for r in recent_runs],
     }

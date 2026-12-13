@@ -229,3 +229,67 @@ def test_api_endpoints(monkeypatch, tmp_path: Path):
     assert r_index.status_code == 200
     assert "Molded Governance" in r_index.text
     assert "Strategy Formed for You" in r_index.text
+    assert 'value="google_jobs"' in r_index.text
+    assert 'value="indeed"' in r_index.text
+
+
+def test_google_jobs_and_indeed_parsers_and_graceful_skip(monkeypatch):
+    from bot.crawlers.google_jobs import _parse_jsearch_job, _parse_serpapi_job, crawl_google_jobs
+    from bot.crawlers.indeed import _extract_indeed_link_serpapi, _is_indeed_jsearch, crawl_indeed
+
+    # Without API keys set, both crawlers skip gracefully
+    monkeypatch.delenv("SERPAPI_API_KEY", raising=False)
+    monkeypatch.delenv("JSEARCH_API_KEY", raising=False)
+    monkeypatch.delenv("RAPIDAPI_KEY", raising=False)
+    assert crawl_google_jobs() == []
+    assert crawl_indeed() == []
+
+    # SerpApi Google Jobs item (California, via Indeed)
+    serp_ca = {
+        "job_id": "abc123",
+        "title": "Senior Document Control & Records Manager",
+        "company_name": "Pacific Bio",
+        "location": "San Diego, CA",
+        "via": "via Indeed",
+        "description": "Manage controlled documents, retention schedules, and privacy compliance. Base pay: $115,000 - $145,000 per year.",
+        "detected_extensions": {"posted_at": "3 days ago", "schedule_type": "Full-time"},
+        "apply_options": [
+            {"title": "Apply on Indeed", "link": "https://www.indeed.com/viewjob?jk=xyz999"}
+        ],
+    }
+    gj_job = _parse_serpapi_job(serp_ca, query="document control", source_name="google_jobs")
+    assert gj_job is not None
+    assert gj_job.region == "San Diego"
+    assert gj_job.salary_min_annual == 115000 and gj_job.salary_max_annual == 145000
+    assert "Document Control" in gj_job.topics
+    assert _extract_indeed_link_serpapi(serp_ca) == "https://www.indeed.com/viewjob?jk=xyz999"
+
+    # Non-California SerpApi item rejected
+    serp_tx = dict(serp_ca, location="Austin, TX")
+    assert _parse_serpapi_job(serp_tx, query="document control") is None
+
+    # JSearch item (California, Indeed publisher)
+    jsearch_ca = {
+        "job_id": "js-789",
+        "job_title": "AI Governance & Data Risk Lead",
+        "employer_name": "Sierra Cloud",
+        "job_city": "Sacramento",
+        "job_state": "CA",
+        "job_publisher": "Indeed",
+        "job_employment_type": "FULLTIME",
+        "job_min_salary": 150000,
+        "job_max_salary": 190000,
+        "job_salary_period": "YEAR",
+        "job_posted_at_datetime_utc": "2026-12-10T12:00:00.000Z",
+        "job_apply_link": "https://www.indeed.com/viewjob?jk=ai789",
+        "job_description": "Lead AI governance, model risk, and data compliance programs across California.",
+    }
+    assert _is_indeed_jsearch(jsearch_ca) is True
+    indeed_job = _parse_jsearch_job(jsearch_ca, query="ai governance", source_name="indeed")
+    assert indeed_job is not None
+    assert indeed_job.source == "indeed"
+    assert indeed_job.region == "Sacramento"
+    assert indeed_job.salary_min_annual == 150000 and indeed_job.salary_max_annual == 190000
+    assert "AI Governance" in indeed_job.topics
+    assert "Data Risk" in indeed_job.topics
+

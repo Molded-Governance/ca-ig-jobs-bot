@@ -25,7 +25,7 @@
           </div>
           <h1>California Governance &amp; Records Job Board</h1>
           <p class="subtitle">
-            Curated California roles spanning Privacy, AI Governance, Data Governance, Data Risk, Records Management, and Document Control from <strong>GovernmentJobs.com</strong> and <strong>LinkedIn</strong>.
+            Curated California roles spanning Privacy, AI Governance, Data Governance, Data Risk, Records Management, and Document Control from <strong>GovernmentJobs.com</strong>, <strong>LinkedIn</strong>, <strong>Google Jobs</strong>, and <strong>Indeed</strong>.
           </p>
         </div>
 
@@ -75,6 +75,8 @@
             <span><strong id="stat-gov" class="tabular">0</strong> GovernmentJobs</span>
             <span class="dot" aria-hidden="true">·</span>
             <span><strong id="stat-li" class="tabular">0</strong> LinkedIn</span>
+            <span id="stat-gj-wrap" class="hidden"><span class="dot" aria-hidden="true">·</span> <strong id="stat-gj" class="tabular">0</strong> Google Jobs</span>
+            <span id="stat-indeed-wrap" class="hidden"><span class="dot" aria-hidden="true">·</span> <strong id="stat-indeed" class="tabular">0</strong> Indeed</span>
             <span class="dot" aria-hidden="true">·</span>
             <span><strong id="stat-comp" class="tabular">0</strong> with disclosed pay</span>
           </div>
@@ -112,6 +114,8 @@
               <option value="all">All Sources</option>
               <option value="governmentjobs">GovernmentJobs.com</option>
               <option value="linkedin">LinkedIn</option>
+              <option value="google_jobs">Google Jobs</option>
+              <option value="indeed">Indeed</option>
             </select>
 
             <label class="sr-only" for="sort-select">Sort order</label>
@@ -210,6 +214,7 @@
           <span>Weekly Crawl History &amp; Source Telemetry</span>
           <span id="history-count-label" class="tabular muted">0 runs logged</span>
         </summary>
+        <div id="api-key-note" class="api-key-note hidden"></div>
         <div class="history-table-wrap">
           <table class="history-table">
             <thead>
@@ -217,9 +222,11 @@
                 <th>Run Time</th>
                 <th>Trigger</th>
                 <th>Status</th>
-                <th>GovernmentJobs</th>
+                <th>GovJobs</th>
                 <th>LinkedIn</th>
-                <th>Total Active CA</th>
+                <th>Google Jobs</th>
+                <th>Indeed</th>
+                <th>Total CA</th>
               </tr>
             </thead>
             <tbody id="crawl-history-body"></tbody>

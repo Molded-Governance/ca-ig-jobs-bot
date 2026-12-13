@@ -30,3 +30,8 @@ services:
         value: America/Los_Angeles
       - key: AUTO_CRAWL_ON_EMPTY
         value: "1"
+      # Optional: set either key in Render Environment to enable Google Jobs + Indeed crawlers
+      - key: SERPAPI_API_KEY
+        sync: false
+      - key: JSEARCH_API_KEY
+        sync: false

@@ -81,11 +81,19 @@ def api_summary() -> dict:
     return summary
 
 
+SOURCE_LABELS = {
+    "governmentjobs": "GovernmentJobs.com",
+    "linkedin": "LinkedIn",
+    "google_jobs": "Google Jobs",
+    "indeed": "Indeed",
+}
+
+
 @app.get("/api/jobs")
 def api_jobs(
     region: Optional[str] = Query(default=None, description="California region filter"),
     topic: Optional[str] = Query(default=None, description="Governance topic filter"),
-    source: Optional[str] = Query(default=None, description="governmentjobs | linkedin"),
+    source: Optional[str] = Query(default=None, description="governmentjobs | linkedin | google_jobs | indeed"),
     search: Optional[str] = Query(default=None, description="Keyword search"),
     has_compensation: bool = Query(default=False, description="Only jobs with disclosed pay"),
     min_salary: Optional[int] = Query(default=None, ge=0, description="Minimum annual salary (USD)"),
@@ -150,7 +158,7 @@ def api_export_csv(
                 j["region"],
                 j["compensation_display"],
                 "; ".join(j["topics"]),
-                "GovernmentJobs.com" if j["source"] == "governmentjobs" else "LinkedIn",
+                SOURCE_LABELS.get(j["source"], j["source"]),
                 j["posted_date"] or j["last_seen_at"][:10],
                 j["url"],
             ]
@@ -182,7 +190,7 @@ def api_trigger_crawl() -> JSONResponse:
         status_code=202,
         content={
             "started": True,
-            "message": "Refresh started across GovernmentJobs.com and LinkedIn.",
+            "message": "Refresh started across enabled California job sources.",
             "crawl_state": get_crawl_state(),
         },
     )

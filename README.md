@@ -52,3 +52,5 @@ If you prefer system `cron` over the built-in APScheduler, add:
 | `CRAWL_HOUR` | `6` | Weekly refresh hour (0–23) |
 | `CRAWL_MINUTE` | `0` | Weekly refresh minute (0–59) |
 | `CRAWL_TIMEZONE` | `America/Los_Angeles` | Scheduler IANA timezone |
+| `SERPAPI_API_KEY` | *(optional)* | Free SerpApi key (100 searches/mo) enabling **Google Jobs** & **Indeed** crawlers |
+| `JSEARCH_API_KEY` | *(optional)* | Free RapidAPI JSearch key (200 reqs/mo) enabling **Google Jobs** & **Indeed** crawlers |
