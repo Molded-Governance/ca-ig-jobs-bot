@@ -118,26 +118,36 @@ def parse_compensation(text: str) -> tuple[str, Optional[int], Optional[int]]:
         # Infer period from surrounding context if missing
         if not period:
             ctx = cleaned[max(0, m.start() - 30) : min(len(cleaned), m.end() + 40)].lower()
-            if any(w in ctx for w in ("hour", "/hr", "hourly")):
+            if re.search(r"(?:/\s*hr\b|\bhourly\b|\bper\s+hour\b|\ban\s+hour\b)", ctx):
                 period = "hourly"
-            elif any(w in ctx for w in ("month", "/mo", "monthly")):
+            elif re.search(r"(?:/\s*mo\b|\bmonthly\b|\bper\s+month\b|\ba\s+month\b)", ctx):
                 period = "monthly"
-            elif any(w in ctx for w in ("year", "annual", "/yr", "salary", "base pay", "compensation")):
+            elif re.search(r"\bbi[\-\s]?weekly\b", ctx):
+                period = "biweekly"
+            elif re.search(r"(?:/\s*yr\b|\bannually\b|\bannual\b|\bper\s+year\b|\bsalary\b|\bbase\s+pay\b|\bcompensation\b)", ctx):
                 period = "annually"
+            elif 15 <= lo_val <= 250 and 15 <= hi_val <= 300:
+                period = "hourly"
+            elif 2500 <= lo_val <= 20000 and 2500 <= hi_val <= 25000:
+                period = "monthly"
 
         # Sanity check plausible wage ranges
         p_low = period.lower()
         is_hourly = any(t in p_low for t in ("hour", "hr"))
         is_monthly = any(t in p_low for t in ("month", "mo"))
+        is_biweekly = "biweekly" in p_low or "bi-weekly" in p_low
 
         if is_hourly:
             if not (15 <= lo_val <= 300 and 15 <= hi_val <= 350):
                 continue
+        elif is_biweekly:
+            if not (1000 <= lo_val <= 25000 and 1000 <= hi_val <= 30000):
+                continue
         elif is_monthly:
-            if not (2500 <= lo_val <= 45000 and 2500 <= hi_val <= 55000):
+            if not (2200 <= lo_val <= 45000 and 2200 <= hi_val <= 55000):
                 continue
         else:
-            if not (35000 <= lo_val <= 750000 and 35000 <= hi_val <= 900000):
+            if not (25000 <= lo_val <= 750000 and 25000 <= hi_val <= 900000):
                 continue
 
         if hi_val < lo_val:
@@ -151,6 +161,11 @@ def parse_compensation(text: str) -> tuple[str, Optional[int], Optional[int]]:
                 disp = f"{_format_currency(lo_val, True)} – {_format_currency(hi_val, True)} / hr"
             else:
                 disp = f"{_format_currency(lo_val, True)} / hr"
+        elif is_biweekly:
+            if hi_str and hi_val != lo_val:
+                disp = f"{_format_currency(lo_val)} – {_format_currency(hi_val)} / biweekly"
+            else:
+                disp = f"{_format_currency(lo_val)} / biweekly"
         elif is_monthly:
             if hi_str and hi_val != lo_val:
                 disp = f"{_format_currency(lo_val)} – {_format_currency(hi_val)} / mo"

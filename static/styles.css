@@ -549,6 +549,11 @@ html, body {
   color: var(--brand-terracotta);
 }
 
+.salary-hint {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
 .salary-presets {
   display: flex;
   align-items: center;
@@ -582,7 +587,7 @@ html, body {
 
 .salary-controls {
   display: grid;
-  grid-template-columns: 125px minmax(180px, 1fr) 125px;
+  grid-template-columns: 136px minmax(180px, 1fr) 136px;
   gap: 14px;
   align-items: center;
 }
@@ -637,9 +642,10 @@ html, body {
 /* Dual-thumb overlapping range slider */
 .dual-slider-wrap {
   position: relative;
-  height: 28px;
+  height: 30px;
   display: flex;
   align-items: center;
+  cursor: pointer;
 }
 
 .slider-track-bg,
@@ -656,12 +662,14 @@ html, body {
   left: 0;
   right: 0;
   background: var(--bg-subtle);
+  z-index: 1;
 }
 
 .slider-track-fill {
   background: var(--brand-terracotta);
   left: 0%;
   right: 0%;
+  z-index: 2;
 }
 
 .dual-slider-wrap input[type="range"] {
@@ -673,17 +681,26 @@ html, body {
   pointer-events: none;
   -webkit-appearance: none;
   appearance: none;
-  height: 28px;
+  height: 30px;
+  z-index: 3;
+}
+
+#salary-max-slider {
+  z-index: 4;
+}
+
+.dual-slider-wrap input[type="range"].thumb-top {
+  z-index: 6 !important;
 }
 
 .dual-slider-wrap input[type="range"]::-webkit-slider-thumb {
   pointer-events: auto;
   -webkit-appearance: none;
   appearance: none;
-  width: 18px;
-  height: 18px;
+  width: 19px;
+  height: 19px;
   border-radius: 50%;
-  background: var(--brand-surface, #FFFFFF);
+  background: #FFFFFF;
   border: 2.5px solid var(--brand-terracotta);
   box-shadow: 0 1px 4px rgba(27, 77, 79, 0.25);
   cursor: grab;
@@ -702,13 +719,19 @@ html, body {
 
 .dual-slider-wrap input[type="range"]::-moz-range-thumb {
   pointer-events: auto;
-  width: 18px;
-  height: 18px;
+  width: 19px;
+  height: 19px;
   border-radius: 50%;
   background: #FFFFFF;
   border: 2.5px solid var(--brand-terracotta);
   box-shadow: 0 1px 4px rgba(27, 77, 79, 0.25);
   cursor: grab;
+}
+
+.comp-annual-eq {
+  font-size: 11px;
+  color: var(--brand-olive-dark);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Topic chips */

@@ -14,7 +14,8 @@ const state = {
   summary: null,
   jobs: [],
   pollTimer: null,
-  boundsInitialized: false,
+  jobsRequestSeq: 0,
+  jobsAbortCtrl: null,
 };
 
 const els = {
@@ -41,6 +42,7 @@ const els = {
   topicChips: document.getElementById("topic-chips"),
 
   salaryReadout: document.getElementById("salary-readout"),
+  dualSliderWrap: document.getElementById("dual-slider-wrap"),
   salaryMinSlider: document.getElementById("salary-min-slider"),
   salaryMaxSlider: document.getElementById("salary-max-slider"),
   salaryMinInput: document.getElementById("salary-min-input"),
@@ -98,57 +100,99 @@ function formatDateTime(isoStr) {
   }
 }
 
+function formatNumber(val) {
+  return Number(val).toLocaleString("en-US");
+}
+
 function formatCurrencyShort(val) {
-  return `$${Number(val).toLocaleString("en-US")}`;
+  return `$${formatNumber(val)}`;
+}
+
+function parseSalaryText(raw) {
+  const cleaned = String(raw || "").trim().replace(/[$,\s]/g, "").toLowerCase();
+  if (!cleaned) return null;
+  const kMatch = cleaned.match(/^(\d+(?:\.\d+)?)k$/);
+  if (kMatch) {
+    const num = Math.round(parseFloat(kMatch[1]) * 1000);
+    return num > 0 ? num : null;
+  }
+  const num = parseInt(cleaned.replace(/[^\d]/g, ""), 10);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return num;
+}
+
+function getNormalizedSalaryRange() {
+  let lo = state.minSalary;
+  let hi = state.maxSalary;
+  if (lo !== null && hi !== null && lo > hi) {
+    [lo, hi] = [hi, lo];
+  }
+  return { lo, hi };
 }
 
 function isSalaryFiltered() {
   return state.minSalary !== null || state.maxSalary !== null;
 }
 
-function syncSalaryUI() {
-  const minVal = state.minSalary !== null ? state.minSalary : state.boundsMin;
-  const maxVal = state.maxSalary !== null ? state.maxSalary : state.boundsMax;
+function syncSalaryUI(opts = {}) {
+  const { skipMinInput = false, skipMaxInput = false } = opts;
+  const { lo, hi } = getNormalizedSalaryRange();
+
+  const sliderLo = lo !== null ? lo : state.boundsMin;
+  const sliderHi = hi !== null ? hi : state.boundsMax;
 
   els.salaryMinSlider.min = state.boundsMin;
   els.salaryMinSlider.max = state.boundsMax;
   els.salaryMaxSlider.min = state.boundsMin;
   els.salaryMaxSlider.max = state.boundsMax;
 
-  els.salaryMinSlider.value = Math.max(state.boundsMin, Math.min(minVal, state.boundsMax));
-  els.salaryMaxSlider.value = Math.max(state.boundsMin, Math.min(maxVal, state.boundsMax));
+  const clampedLo = Math.max(state.boundsMin, Math.min(sliderLo, state.boundsMax));
+  const clampedHi = Math.max(state.boundsMin, Math.min(sliderHi, state.boundsMax));
 
-  els.salaryMinInput.value = state.minSalary !== null ? state.minSalary : "";
-  els.salaryMaxInput.value = state.maxSalary !== null ? state.maxSalary : "";
-  els.salaryMinInput.placeholder = String(state.boundsMin);
-  els.salaryMaxInput.placeholder = String(state.boundsMax);
+  els.salaryMinSlider.value = clampedLo;
+  els.salaryMaxSlider.value = clampedHi;
 
-  // Update visual track fill between min and max thumbs
+  // Prevent min thumb from getting trapped underneath max thumb when they meet
+  const midpoint = (state.boundsMin + state.boundsMax) / 2;
+  const minNeedsTop = clampedLo >= clampedHi && clampedLo > midpoint;
+  els.salaryMinSlider.classList.toggle("thumb-top", minNeedsTop);
+  els.salaryMaxSlider.classList.toggle("thumb-top", !minNeedsTop && clampedLo >= clampedHi);
+
+  if (!skipMinInput && document.activeElement !== els.salaryMinInput) {
+    els.salaryMinInput.value = state.minSalary !== null ? formatNumber(state.minSalary) : "";
+  }
+  if (!skipMaxInput && document.activeElement !== els.salaryMaxInput) {
+    els.salaryMaxInput.value = state.maxSalary !== null ? formatNumber(state.maxSalary) : "";
+  }
+  els.salaryMinInput.placeholder = formatNumber(state.boundsMin);
+  els.salaryMaxInput.placeholder = formatNumber(state.boundsMax);
+
+  // Visual track highlight between thumbs
   const span = Math.max(1, state.boundsMax - state.boundsMin);
-  const leftPct = ((Number(els.salaryMinSlider.value) - state.boundsMin) / span) * 100;
-  const rightPct = 100 - ((Number(els.salaryMaxSlider.value) - state.boundsMin) / span) * 100;
+  const leftPct = ((clampedLo - state.boundsMin) / span) * 100;
+  const rightPct = 100 - ((clampedHi - state.boundsMin) / span) * 100;
   els.sliderTrackFill.style.left = `${Math.max(0, Math.min(100, leftPct))}%`;
   els.sliderTrackFill.style.right = `${Math.max(0, Math.min(100, rightPct))}%`;
 
-  // Update readout text
-  if (!isSalaryFiltered()) {
+  // Readout reflects the exact effective filter range
+  if (lo === null && hi === null) {
     els.salaryReadout.textContent = "Any salary";
-  } else if (state.minSalary !== null && state.maxSalary !== null) {
-    els.salaryReadout.textContent = `${formatCurrencyShort(state.minSalary)} – ${formatCurrencyShort(state.maxSalary)} / yr`;
-  } else if (state.minSalary !== null) {
-    els.salaryReadout.textContent = `${formatCurrencyShort(state.minSalary)}+ / yr`;
+  } else if (lo !== null && hi !== null) {
+    els.salaryReadout.textContent = `${formatCurrencyShort(lo)} – ${formatCurrencyShort(hi)} / yr`;
+  } else if (lo !== null) {
+    els.salaryReadout.textContent = `${formatCurrencyShort(lo)}+ / yr`;
   } else {
-    els.salaryReadout.textContent = `Up to ${formatCurrencyShort(state.maxSalary)} / yr`;
+    els.salaryReadout.textContent = `Up to ${formatCurrencyShort(hi)} / yr`;
   }
 
   // Highlight matching preset button
   els.presetBtns.forEach((btn) => {
     const p = btn.dataset.preset;
     let active = false;
-    if (p === "any") active = !isSalaryFiltered();
-    if (p === "75k") active = state.minSalary === 75000 && state.maxSalary === null;
-    if (p === "120k") active = state.minSalary === 120000 && state.maxSalary === null;
-    if (p === "180k") active = state.minSalary === 180000 && state.maxSalary === null;
+    if (p === "any") active = lo === null && hi === null;
+    if (p === "75k") active = lo === 75000 && hi === null;
+    if (p === "120k") active = lo === 120000 && hi === null;
+    if (p === "180k") active = lo === 180000 && hi === null;
     btn.classList.toggle("active", active);
   });
 }
@@ -160,8 +204,9 @@ function buildFilterParams() {
   if (state.source !== "all") params.set("source", state.source);
   if (state.search.trim()) params.set("search", state.search.trim());
   if (state.hasCompensation) params.set("has_compensation", "true");
-  if (state.minSalary !== null) params.set("min_salary", String(state.minSalary));
-  if (state.maxSalary !== null) params.set("max_salary", String(state.maxSalary));
+  const { lo, hi } = getNormalizedSalaryRange();
+  if (lo !== null) params.set("min_salary", String(lo));
+  if (hi !== null) params.set("max_salary", String(hi));
   params.set("sort", state.sort);
   return params;
 }
@@ -181,21 +226,37 @@ async function fetchSummary() {
   const resp = await fetch("/api/summary");
   const data = await resp.json();
   state.summary = data;
-  if (data.salary_bounds && !state.boundsInitialized) {
-    state.boundsMin = data.salary_bounds.min || 30000;
-    state.boundsMax = data.salary_bounds.max || 400000;
-    state.boundsInitialized = true;
-    syncSalaryUI();
+  if (data.salary_bounds) {
+    const newMin = data.salary_bounds.min || 30000;
+    const newMax = data.salary_bounds.max || 400000;
+    if (newMin !== state.boundsMin || newMax !== state.boundsMax) {
+      state.boundsMin = newMin;
+      state.boundsMax = newMax;
+      syncSalaryUI();
+    }
   }
   renderSummary(data);
 }
 
 async function fetchJobs() {
+  const reqId = ++state.jobsRequestSeq;
+  if (state.jobsAbortCtrl) {
+    state.jobsAbortCtrl.abort();
+  }
+  const ctrl = new AbortController();
+  state.jobsAbortCtrl = ctrl;
+
   const params = buildFilterParams();
-  const resp = await fetch(`/api/jobs?${params.toString()}`);
-  const data = await resp.json();
-  state.jobs = data.jobs || [];
-  renderJobs(state.jobs);
+  try {
+    const resp = await fetch(`/api/jobs?${params.toString()}`, { signal: ctrl.signal });
+    const data = await resp.json();
+    if (reqId !== state.jobsRequestSeq) return;
+    state.jobs = data.jobs || [];
+    renderJobs(state.jobs);
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    console.error("Failed to fetch jobs:", err);
+  }
 }
 
 function renderSummary(data) {
@@ -316,6 +377,18 @@ function renderSummary(data) {
   }
 }
 
+function formatAnnualEquivalent(job) {
+  if (job.salary_min_annual == null) return "";
+  const disp = (job.compensation_display || "").toLowerCase();
+  if (disp.includes("/ yr") || disp.includes("annual")) return "";
+  const lo = job.salary_min_annual;
+  const hi = job.salary_max_annual ?? lo;
+  if (hi !== lo) {
+    return `≈ ${formatCurrencyShort(lo)} – ${formatCurrencyShort(hi)} / yr`;
+  }
+  return `≈ ${formatCurrencyShort(lo)} / yr`;
+}
+
 function renderJobs(jobs) {
   const count = jobs.length;
   const regionText = state.region === "all" ? "California" : state.region;
@@ -335,6 +408,7 @@ function renderJobs(jobs) {
       const sourceLabel = isGov ? "GovernmentJobs" : "LinkedIn";
       const sourceClass = isGov ? "gov" : "li";
       const hasComp = job.salary_min_annual !== null && job.salary_min_annual !== undefined;
+      const annualEq = formatAnnualEquivalent(job);
       const dateNote = job.closing_date
         ? job.closing_date
         : job.posted_date
@@ -366,6 +440,7 @@ function renderJobs(jobs) {
 
           <div class="job-comp-cell">
             <span class="comp-value ${hasComp ? "" : "undisclosed"}">${escapeHtml(job.compensation_display)}</span>
+            ${annualEq ? `<span class="comp-annual-eq">${escapeHtml(annualEq)}</span>` : ""}
             ${dateNote ? `<span class="job-meta-sub">${escapeHtml(dateNote)}</span>` : ""}
           </div>
         </button>
@@ -391,7 +466,12 @@ function openDrawer(job) {
   els.drawerOrg.textContent = job.organization;
   els.drawerLocation.textContent = job.location_raw;
   els.drawerRegion.textContent = job.region;
-  els.drawerCompensation.textContent = job.compensation_display;
+
+  const annualEq = formatAnnualEquivalent(job);
+  els.drawerCompensation.textContent = annualEq
+    ? `${job.compensation_display} (${annualEq})`
+    : job.compensation_display;
+
   els.drawerType.textContent = job.job_type || "Not specified";
 
   const dateParts = [];
@@ -476,17 +556,29 @@ function resetFilters() {
   els.topicSelect.value = "all";
   els.sourceSelect.value = "all";
   els.compOnlyCheckbox.checked = false;
+  els.salaryMinInput.value = "";
+  els.salaryMaxInput.value = "";
   syncSalaryUI();
   renderSummary(state.summary);
   fetchJobs();
 }
 
-// Salary range slider & input wiring
+// Salary range slider, track click, and numeric input wiring
 let salaryDebounce = null;
-function scheduleSalaryFetch() {
+function scheduleSalaryFetch(delay = 140) {
   clearTimeout(salaryDebounce);
-  salaryDebounce = setTimeout(fetchJobs, 150);
+  salaryDebounce = setTimeout(fetchJobs, delay);
 }
+
+els.salaryMinSlider.addEventListener("pointerdown", () => {
+  els.salaryMinSlider.classList.add("thumb-top");
+  els.salaryMaxSlider.classList.remove("thumb-top");
+});
+
+els.salaryMaxSlider.addEventListener("pointerdown", () => {
+  els.salaryMaxSlider.classList.add("thumb-top");
+  els.salaryMinSlider.classList.remove("thumb-top");
+});
 
 els.salaryMinSlider.addEventListener("input", () => {
   let v = Number(els.salaryMinSlider.value);
@@ -497,7 +589,7 @@ els.salaryMinSlider.addEventListener("input", () => {
   }
   state.minSalary = v <= state.boundsMin ? null : v;
   syncSalaryUI();
-  scheduleSalaryFetch();
+  scheduleSalaryFetch(100);
 });
 
 els.salaryMaxSlider.addEventListener("input", () => {
@@ -509,23 +601,95 @@ els.salaryMaxSlider.addEventListener("input", () => {
   }
   state.maxSalary = v >= state.boundsMax ? null : v;
   syncSalaryUI();
-  scheduleSalaryFetch();
+  scheduleSalaryFetch(100);
 });
+
+// Clicking anywhere on the track snaps the nearest thumb to that dollar amount
+els.dualSliderWrap.addEventListener("pointerdown", (e) => {
+  if (e.target === els.salaryMinSlider || e.target === els.salaryMaxSlider) return;
+  const rect = els.dualSliderWrap.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+  const step = 5000;
+  const rawVal = state.boundsMin + ratio * (state.boundsMax - state.boundsMin);
+  const snapped = Math.round(rawVal / step) * step;
+  const curMin = state.minSalary !== null ? state.minSalary : state.boundsMin;
+  const curMax = state.maxSalary !== null ? state.maxSalary : state.boundsMax;
+
+  const distMin = Math.abs(snapped - curMin);
+  const distMax = Math.abs(snapped - curMax);
+  if (distMin < distMax || (distMin === distMax && snapped < curMin)) {
+    const nextMin = Math.min(snapped, curMax);
+    state.minSalary = nextMin <= state.boundsMin ? null : nextMin;
+    els.salaryMinSlider.classList.add("thumb-top");
+    els.salaryMaxSlider.classList.remove("thumb-top");
+  } else {
+    const nextMax = Math.max(snapped, curMin);
+    state.maxSalary = nextMax >= state.boundsMax ? null : nextMax;
+    els.salaryMaxSlider.classList.add("thumb-top");
+    els.salaryMinSlider.classList.remove("thumb-top");
+  }
+  syncSalaryUI();
+  fetchJobs();
+});
+
+function commitSalaryInputs() {
+  const parsedMin = parseSalaryText(els.salaryMinInput.value);
+  const parsedMax = parseSalaryText(els.salaryMaxInput.value);
+  let lo = parsedMin;
+  let hi = parsedMax;
+  if (lo !== null && hi !== null && lo > hi) {
+    [lo, hi] = [hi, lo];
+  }
+  state.minSalary = lo;
+  state.maxSalary = hi;
+  els.salaryMinInput.value = lo !== null ? formatNumber(lo) : "";
+  els.salaryMaxInput.value = hi !== null ? formatNumber(hi) : "";
+  syncSalaryUI();
+  fetchJobs();
+}
 
 els.salaryMinInput.addEventListener("input", () => {
   const raw = els.salaryMinInput.value.trim();
-  state.minSalary = raw === "" ? null : Math.max(0, parseInt(raw, 10) || 0);
-  if (state.minSalary === 0) state.minSalary = null;
-  syncSalaryUI();
-  scheduleSalaryFetch();
+  if (raw === "") {
+    state.minSalary = null;
+    syncSalaryUI({ skipMinInput: true });
+    scheduleSalaryFetch(200);
+    return;
+  }
+  const parsed = parseSalaryText(raw);
+  // Wait for realistic annual amount (>= $10,000) while typing unless user uses 'k' suffix
+  if (parsed !== null && parsed >= 10000) {
+    state.minSalary = parsed;
+    syncSalaryUI({ skipMinInput: true });
+    scheduleSalaryFetch(280);
+  }
 });
 
 els.salaryMaxInput.addEventListener("input", () => {
   const raw = els.salaryMaxInput.value.trim();
-  state.maxSalary = raw === "" ? null : Math.max(0, parseInt(raw, 10) || 0);
-  if (state.maxSalary === 0) state.maxSalary = null;
-  syncSalaryUI();
-  scheduleSalaryFetch();
+  if (raw === "") {
+    state.maxSalary = null;
+    syncSalaryUI({ skipMaxInput: true });
+    scheduleSalaryFetch(200);
+    return;
+  }
+  const parsed = parseSalaryText(raw);
+  if (parsed !== null && parsed >= 10000) {
+    state.maxSalary = parsed;
+    syncSalaryUI({ skipMaxInput: true });
+    scheduleSalaryFetch(280);
+  }
+});
+
+[els.salaryMinInput, els.salaryMaxInput].forEach((inp) => {
+  inp.addEventListener("blur", commitSalaryInputs);
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      commitSalaryInputs();
+      inp.blur();
+    }
+  });
 });
 
 els.presetBtns.forEach((btn) => {

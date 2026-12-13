@@ -136,6 +136,7 @@
             <div class="salary-title-group">
               <span class="salary-label">Annual Salary Range</span>
               <span id="salary-readout" class="salary-readout tabular">Any salary</span>
+              <span class="salary-hint">Includes any job whose pay overlaps this range</span>
             </div>
             <div class="salary-presets" role="group" aria-label="Salary quick presets">
               <button type="button" class="preset-btn active" data-preset="any">Any</button>
@@ -150,11 +151,11 @@
               <label for="salary-min-input" class="salary-input-label">Min</label>
               <div class="currency-wrap">
                 <span class="currency-prefix" aria-hidden="true">$</span>
-                <input id="salary-min-input" type="number" step="5000" min="0" placeholder="Min" aria-label="Minimum annual salary" />
+                <input id="salary-min-input" type="text" inputmode="numeric" autocomplete="off" placeholder="30,000" aria-label="Minimum annual salary" />
               </div>
             </div>
 
-            <div class="dual-slider-wrap">
+            <div id="dual-slider-wrap" class="dual-slider-wrap">
               <div class="slider-track-bg"></div>
               <div id="slider-track-fill" class="slider-track-fill"></div>
               <input id="salary-min-slider" type="range" min="30000" max="400000" step="5000" value="30000" aria-label="Minimum annual salary slider" />
@@ -165,7 +166,7 @@
               <label for="salary-max-input" class="salary-input-label">Max</label>
               <div class="currency-wrap">
                 <span class="currency-prefix" aria-hidden="true">$</span>
-                <input id="salary-max-input" type="number" step="5000" min="0" placeholder="Max" aria-label="Maximum annual salary" />
+                <input id="salary-max-input" type="text" inputmode="numeric" autocomplete="off" placeholder="400,000" aria-label="Maximum annual salary" />
               </div>
             </div>
           </div>

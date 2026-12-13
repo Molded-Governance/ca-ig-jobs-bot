@@ -51,10 +51,14 @@ def test_compensation_parsing():
     assert lo3 == 93600 and hi3 == 114400
 
     disp4, lo4, hi4 = extract_compensation_from_description(
-        "In accordance with California law, the base salary range for this role is $165,000 - $210,000 per year."
+        "In accordance with California law, the base salary range for this role is $165,000 - $210,000 per year (40 hours/week)."
     )
     assert disp4 == "$165,000 – $210,000 / yr"
     assert lo4 == 165000 and hi4 == 210000
+
+    disp5, lo5, hi5 = parse_compensation("$3,500 - $4,500 Biweekly")
+    assert disp5 == "$3,500 – $4,500 / biweekly"
+    assert lo5 == 91000 and hi5 == 117000
 
 
 def test_topic_classification_and_noise_rejection():
@@ -88,69 +92,92 @@ def test_db_upsert_and_salary_range_filters(tmp_path: Path):
     init_db(db)
 
     sample = [
+        # Below range [80k, 120k]
         JobPosting(
-            source="governmentjobs",
-            external_id="g1",
-            title="Records Management Coordinator",
-            organization="City of Sacramento",
-            location_raw="Sacramento, CA",
-            region="Sacramento",
-            url="https://www.governmentjobs.com/jobs/g1",
-            compensation_display="$88,000 – $110,000 / yr",
-            salary_min_annual=88000,
-            salary_max_annual=110000,
-            topics=["Records Management"],
-            relevance_score=10,
+            source="governmentjobs", external_id="below", title="Records Clerk",
+            organization="City A", location_raw="Sacramento, CA", region="Sacramento",
+            url="https://www.governmentjobs.com/jobs/below",
+            compensation_display="$50,000 – $75,000 / yr",
+            salary_min_annual=50000, salary_max_annual=75000,
+            topics=["Records Management"], relevance_score=10,
         ),
+        # Lower-tail overlap [60k, 90k] with [80k, 120k]
         JobPosting(
-            source="linkedin",
-            external_id="l1",
-            title="AI Governance & Privacy Counsel",
-            organization="Pacific Tech",
-            location_raw="San Francisco, CA",
-            region="Bay Area",
-            url="https://www.linkedin.com/jobs/view/l1/",
-            compensation_display="$210,000 – $260,000 / yr",
-            salary_min_annual=210000,
-            salary_max_annual=260000,
-            topics=["AI Governance", "Privacy"],
-            relevance_score=22,
+            source="governmentjobs", external_id="low_overlap", title="Records Coordinator",
+            organization="City B", location_raw="Sacramento, CA", region="Sacramento",
+            url="https://www.governmentjobs.com/jobs/low_overlap",
+            compensation_display="$60,000 – $90,000 / yr",
+            salary_min_annual=60000, salary_max_annual=90000,
+            topics=["Records Management"], relevance_score=10,
         ),
+        # Fully inside [90k, 110k]
         JobPosting(
-            source="linkedin",
-            external_id="l2",
-            title="Document Control Manager",
-            organization="Bay BioLabs",
-            location_raw="San Diego, CA",
-            region="San Diego",
-            url="https://www.linkedin.com/jobs/view/l2/",
+            source="governmentjobs", external_id="inside", title="Privacy Analyst",
+            organization="County C", location_raw="Sacramento, CA", region="Sacramento",
+            url="https://www.governmentjobs.com/jobs/inside",
+            compensation_display="$90,000 – $110,000 / yr",
+            salary_min_annual=90000, salary_max_annual=110000,
+            topics=["Privacy"], relevance_score=10,
+        ),
+        # Straddles entire filter [50k, 250k]
+        JobPosting(
+            source="linkedin", external_id="straddle", title="AI Governance Associate",
+            organization="Firm D", location_raw="Los Angeles, CA", region="Los Angeles",
+            url="https://www.linkedin.com/jobs/view/straddle/",
+            compensation_display="$50,000 – $250,000 / yr",
+            salary_min_annual=50000, salary_max_annual=250000,
+            topics=["AI Governance"], relevance_score=10,
+        ),
+        # Upper-tail overlap [110k, 160k]
+        JobPosting(
+            source="linkedin", external_id="high_overlap", title="Data Governance Lead",
+            organization="Corp E", location_raw="San Francisco, CA", region="Bay Area",
+            url="https://www.linkedin.com/jobs/view/high_overlap/",
+            compensation_display="$110,000 – $160,000 / yr",
+            salary_min_annual=110000, salary_max_annual=160000,
+            topics=["Data Governance"], relevance_score=10,
+        ),
+        # Above range [180k, 240k]
+        JobPosting(
+            source="linkedin", external_id="above", title="Director, Privacy",
+            organization="Tech F", location_raw="San Francisco, CA", region="Bay Area",
+            url="https://www.linkedin.com/jobs/view/above/",
+            compensation_display="$180,000 – $240,000 / yr",
+            salary_min_annual=180000, salary_max_annual=240000,
+            topics=["Privacy"], relevance_score=10,
+        ),
+        # Undisclosed
+        JobPosting(
+            source="linkedin", external_id="undisclosed", title="Document Control Manager",
+            organization="Bay BioLabs", location_raw="San Diego, CA", region="San Diego",
+            url="https://www.linkedin.com/jobs/view/undisclosed/",
             compensation_display="Not disclosed",
-            salary_min_annual=None,
-            salary_max_annual=None,
-            topics=["Document Control"],
-            relevance_score=11,
+            salary_min_annual=None, salary_max_annual=None,
+            topics=["Document Control"], relevance_score=11,
         ),
     ]
-    upsert_source_jobs("governmentjobs", [sample[0]], db_path=db)
-    upsert_source_jobs("linkedin", [sample[1], sample[2]], db_path=db)
+    upsert_source_jobs("governmentjobs", sample[:3], db_path=db)
+    upsert_source_jobs("linkedin", sample[3:], db_path=db)
 
-    all_jobs = query_jobs(db_path=db)
-    assert len(all_jobs) == 3
+    # Overlap with [80k, 120k]: should include low_overlap, inside, straddle, high_overlap
+    ids = {j["external_id"] for j in query_jobs(min_salary=80000, max_salary=120000, db_path=db)}
+    assert ids == {"low_overlap", "inside", "straddle", "high_overlap"}
+
+    # Inverted bounds (120k..80k) must normalize to [80k, 120k] and return identical overlap
+    ids_inverted = {j["external_id"] for j in query_jobs(min_salary=120000, max_salary=80000, db_path=db)}
+    assert ids_inverted == ids
+
+    # Exact point match [160k, 160k] includes high_overlap (max=160k) and straddle (50k..250k)
+    ids_point = {j["external_id"] for j in query_jobs(min_salary=160000, max_salary=160000, db_path=db)}
+    assert ids_point == {"high_overlap", "straddle"}
 
     dc = query_jobs(topic="Document Control", db_path=db)
-    assert len(dc) == 1 and dc[0]["external_id"] == "l2"
-
-    # Salary range overlap checks (undisclosed jobs excluded when salary bounds applied)
-    mid_band = query_jobs(min_salary=80000, max_salary=150000, db_path=db)
-    assert [j["external_id"] for j in mid_band] == ["g1"]
-
-    high_band = query_jobs(min_salary=180000, db_path=db)
-    assert [j["external_id"] for j in high_band] == ["l1"]
+    assert [j["external_id"] for j in dc] == ["undisclosed"]
 
     summary = get_summary(db_path=db)
-    assert summary["total_jobs"] == 3
-    assert summary["salary_bounds"]["min"] <= 88000
-    assert summary["salary_bounds"]["max"] >= 260000
+    assert summary["total_jobs"] == 7
+    assert summary["salary_bounds"]["min"] <= 50000
+    assert summary["salary_bounds"]["max"] >= 250000
     assert set(REGIONS).issubset(summary["region_counts"].keys())
 
 

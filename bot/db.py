@@ -228,16 +228,27 @@ def query_jobs(
         clauses.append("source = ?")
         params.append(source.lower())
 
-    if has_compensation or (min_salary is not None and min_salary > 0) or (max_salary is not None and max_salary > 0):
-        clauses.append("salary_min_annual IS NOT NULL")
+    eff_min = int(min_salary) if (min_salary is not None and min_salary > 0) else None
+    eff_max = int(max_salary) if (max_salary is not None and max_salary > 0) else None
+    if eff_min is not None and eff_max is not None and eff_min > eff_max:
+        eff_min, eff_max = eff_max, eff_min
 
-    if min_salary is not None and min_salary > 0:
-        clauses.append("COALESCE(salary_max_annual, salary_min_annual) >= ?")
-        params.append(int(min_salary))
+    if has_compensation or eff_min is not None or eff_max is not None:
+        clauses.append("(salary_min_annual IS NOT NULL OR salary_max_annual IS NOT NULL)")
 
-    if max_salary is not None and max_salary > 0:
-        clauses.append("salary_min_annual <= ?")
-        params.append(int(max_salary))
+    # Include any job whose salary interval [job_lo, job_hi] overlaps [eff_min, eff_max]
+    # at any point: job_hi >= eff_min AND job_lo <= eff_max.
+    if eff_min is not None:
+        clauses.append(
+            "MAX(COALESCE(salary_min_annual, salary_max_annual), COALESCE(salary_max_annual, salary_min_annual)) >= ?"
+        )
+        params.append(eff_min)
+
+    if eff_max is not None:
+        clauses.append(
+            "MIN(COALESCE(salary_min_annual, salary_max_annual), COALESCE(salary_max_annual, salary_min_annual)) <= ?"
+        )
+        params.append(eff_max)
 
     if search and search.strip():
         q = f"%{search.strip()}%"
